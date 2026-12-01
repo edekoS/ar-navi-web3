@@ -1,4 +1,663 @@
-yle="color:#58a6ff; text-decoration:none;">Etherscan ↗</a>
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Indoor AR Guide v7.1 - Nawigacja AR & DePIN</title>
+    <!-- Wbudowane wektorowe logo SVG (Favicon na zakładce przeglądarki) -->
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%2300e5ff'/%3E%3Cstop offset='100%25' stop-color='%236e40c9'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='%230d1117'/%3E%3Cpath d='M32 10 L50 20 V44 L32 54 L14 44 V20 Z' fill='none' stroke='url(%23g)' stroke-width='4'/%3E%3Cpolygon points='32,18 41,42 32,36 23,42' fill='%2300e5ff'/%3E%3C/svg%3E">
+    <!-- Biblioteka Ethers.js v6 do komunikacji ze Smart Kontraktem w sieci Sepolia -->
+    <script src="https://cdn.jsdelivr.net/npm/ethers@6.13.2/dist/ethers.umd.min.js"></script>
+    <style>
+        /* Resetowanie domyślnych stylów */
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #0d1117;
+            color: #e6edf3;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            gap: 24px;
+            padding: 20px;
+            flex-wrap: wrap;
+        }
+
+        /* Modal Logowania i Rejestracji */
+        .auth-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(13, 17, 23, 0.92);
+            backdrop-filter: blur(8px);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+            padding: 20px;
+        }
+        .auth-card {
+            background: #161b22;
+            border: 1px solid #30363d;
+            border-radius: 24px;
+            padding: 28px;
+            width: 100%;
+            max-width: 390px;
+            box-shadow: 0 25px 60px rgba(0,0,0,0.85);
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+        .brand-logo-wrap {
+            display: flex;
+            justify-content: center;
+            margin-bottom: -4px;
+        }
+        .auth-title { font-size: 20px; font-weight: bold; color: #fff; text-align: center; }
+        .auth-sub { font-size: 12.5px; color: #8b949e; text-align: center; margin-top: -6px; }
+        .auth-tabs {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            background: #0d1117;
+            padding: 4px;
+            border-radius: 12px;
+            border: 1px solid #30363d;
+        }
+        .auth-tab {
+            background: transparent;
+            color: #8b949e;
+            padding: 8px;
+            border-radius: 9px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            border: none;
+        }
+        .auth-tab.active {
+            background: #21262d;
+            color: #fff;
+        }
+        .auth-input {
+            width: 100%;
+            background: #0d1117;
+            border: 1px solid #30363d;
+            color: #fff;
+            padding: 11px 13px;
+            border-radius: 11px;
+            font-size: 13px;
+            outline: none;
+        }
+        .auth-input:focus { border-color: #58a6ff; }
+        .auth-hint {
+            font-size: 11px;
+            color: #8b949e;
+            background: #21262d;
+            padding: 9px 11px;
+            border-radius: 10px;
+            line-height: 1.4;
+        }
+
+        /* Kontener symulujący ekran smartfona */
+        .phone {
+            width: 375px;
+            height: 785px;
+            background: #161b22;
+            border: 4px solid #30363d;
+            border-radius: 38px;
+            padding: 18px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.75);
+            position: relative;
+        }
+
+        .notch {
+            width: 120px;
+            height: 18px;
+            background: #0d1117;
+            border-bottom-left-radius: 12px;
+            border-bottom-right-radius: 12px;
+            position: absolute;
+            top: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 10;
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: #21262d;
+            padding: 9px 12px;
+            border-radius: 16px;
+            margin-top: 10px;
+            border: 1px solid #30363d;
+        }
+        .user-pill {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 12px;
+            font-weight: 600;
+            color: #e6edf3;
+        }
+        .logout-btn {
+            background: #30363d;
+            color: #8b949e;
+            border: none;
+            padding: 3px 7px;
+            border-radius: 6px;
+            font-size: 10px;
+            cursor: pointer;
+            width: auto;
+        }
+        .badge {
+            background: rgba(46, 160, 67, 0.2);
+            color: #3fb950;
+            border: 1px solid #2ea043;
+            padding: 4px 10px;
+            border-radius: 12px;
+            font-weight: bold;
+            font-size: 13px;
+        }
+
+        select {
+            width: 100%;
+            background: #21262d;
+            color: #fff;
+            border: 1px solid #30363d;
+            padding: 10px;
+            border-radius: 12px;
+            margin-top: 8px;
+            font-size: 13px;
+            outline: none;
+            cursor: pointer;
+        }
+
+        /* Widok kamery i nakładki AR */
+        .camera-view {
+            flex-grow: 1;
+            margin: 10px 0;
+            background: radial-gradient(circle at center, #1e293b 0%, #0f172a 100%);
+            border-radius: 22px;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px;
+            border: 1px solid #30363d;
+            overflow: hidden;
+        }
+
+        #webcam {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            z-index: 1;
+            opacity: 0.85;
+        }
+
+        .ar-grid {
+            position: absolute;
+            inset: 0;
+            background-image: linear-gradient(rgba(0, 229, 255, 0.1) 1px, transparent 1px),
+                              linear-gradient(90deg, rgba(0, 229, 255, 0.1) 1px, transparent 1px);
+            background-size: 24px 24px;
+            pointer-events: none;
+            z-index: 2;
+        }
+
+        .ar-hud-top {
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            font-size: 10px;
+            color: #fff;
+            background: rgba(0, 0, 0, 0.65);
+            padding: 5px 9px;
+            border-radius: 10px;
+            z-index: 3;
+        }
+
+        .arrow-box {
+            text-align: center;
+            z-index: 3;
+            background: rgba(13, 17, 23, 0.65);
+            padding: 10px 16px;
+            border-radius: 18px;
+            border: 1px solid rgba(0, 229, 255, 0.3);
+            backdrop-filter: blur(4px);
+        }
+        .arrow {
+            font-size: 58px;
+            color: #00e5ff;
+            text-shadow: 0 0 25px rgba(0, 229, 255, 0.9);
+            display: inline-block;
+            will-change: transform;
+        }
+        .instruction {
+            margin-top: 4px;
+            font-weight: 600;
+            font-size: 13px;
+            color: #fff;
+        }
+        .distance-tag {
+            font-size: 11px;
+            color: #3fb950;
+            margin-top: 2px;
+        }
+
+        .progress-container {
+            width: 100%;
+            background: rgba(13, 17, 23, 0.85);
+            padding: 6px 10px;
+            border-radius: 10px;
+            z-index: 3;
+            border: 1px solid #30363d;
+        }
+        .progress-label {
+            display: flex;
+            justify-content: space-between;
+            font-size: 10px;
+            color: #8b949e;
+            margin-bottom: 4px;
+        }
+        .progress-bar-bg {
+            width: 100%;
+            height: 6px;
+            background: #21262d;
+            border-radius: 4px;
+            overflow: hidden;
+        }
+        .progress-bar-fill {
+            height: 100%;
+            width: 25%;
+            background: linear-gradient(90deg, #00e5ff, #3fb950);
+            transition: width 0.35s ease;
+        }
+
+        /* Rozbudowana minimapa 2D piętra uczelni ze stożkiem widzenia */
+        .minimap {
+            width: 100%;
+            height: 122px;
+            background: rgba(13, 17, 23, 0.92);
+            border: 1px solid #30363d;
+            border-radius: 14px;
+            padding: 7px 9px;
+            z-index: 3;
+        }
+        .minimap-title {
+            display: flex;
+            justify-content: space-between;
+            font-size: 9px;
+            color: #8b949e;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 3px;
+        }
+        svg { width: 100%; height: 92px; }
+
+        .btn-group {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+        .btn-row-4 {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 4px;
+        }
+        button {
+            background: linear-gradient(135deg, #6e40c9 0%, #8957e5 100%);
+            color: white;
+            border: none;
+            padding: 11px;
+            border-radius: 12px;
+            font-size: 13px;
+            font-weight: bold;
+            cursor: pointer;
+            width: 100%;
+            transition: opacity 0.2s;
+        }
+        button:hover { opacity: 0.9; }
+        button:disabled { opacity: 0.5; cursor: not-allowed; }
+        .btn-secondary {
+            background: #21262d;
+            border: 1px solid #30363d;
+            padding: 8px 2px;
+            font-size: 10px;
+            color: #58a6ff;
+        }
+        .btn-autopilot {
+            background: rgba(46, 160, 67, 0.15);
+            border: 1px solid #2ea043;
+            color: #3fb950;
+        }
+        .wallet {
+            font-size: 10.5px;
+            color: #8b949e;
+            text-align: center;
+            margin-top: 2px;
+        }
+
+        /* Prawy panel: Monitor sieci DePIN i integracja z Sepolia */
+        .dashboard {
+            width: 475px;
+            height: 785px;
+            background: #161b22;
+            border: 1px solid #30363d;
+            border-radius: 24px;
+            padding: 22px;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+        .dash-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .dash-brand {
+            display: flex;
+            align-items: center;
+            gap: 11px;
+        }
+        .dash-title { font-size: 18px; font-weight: bold; color: #fff; }
+        .dash-sub { font-size: 12px; color: #8b949e; margin-top: 2px; }
+        .network-pill {
+            background: rgba(56, 139, 253, 0.15);
+            color: #58a6ff;
+            border: 1px solid rgba(56, 139, 253, 0.4);
+            padding: 4px 10px;
+            border-radius: 12px;
+            font-size: 11px;
+            font-weight: 600;
+        }
+
+        .contract-box {
+            background: #21262d;
+            border: 1px solid #30363d;
+            padding: 12px;
+            border-radius: 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .contract-row {
+            display: flex;
+            gap: 8px;
+        }
+        input {
+            flex-grow: 1;
+            background: #0d1117;
+            border: 1px solid #30363d;
+            color: #e6edf3;
+            padding: 8px 10px;
+            border-radius: 8px;
+            font-size: 11px;
+            font-family: monospace;
+            outline: none;
+        }
+        .btn-connect {
+            width: auto;
+            padding: 8px 14px;
+            font-size: 12px;
+            background: #238636;
+            border-radius: 8px;
+            white-space: nowrap;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 10px;
+        }
+        .stat-card {
+            background: #21262d;
+            border: 1px solid #30363d;
+            padding: 11px;
+            border-radius: 14px;
+        }
+        .stat-label { font-size: 10.5px; color: #8b949e; }
+        .stat-val { font-size: 17px; font-weight: bold; color: #58a6ff; margin-top: 4px; }
+
+        .log-box {
+            flex-grow: 1;
+            background: #0d1117;
+            border: 1px solid #30363d;
+            border-radius: 14px;
+            padding: 14px;
+            overflow-y: auto;
+            font-family: 'Consolas', monospace;
+            font-size: 12px;
+        }
+        .log-header {
+            color: #8b949e;
+            margin-bottom: 10px;
+            border-bottom: 1px solid #21262d;
+            padding-bottom: 6px;
+            display: flex;
+            justify-content: space-between;
+        }
+        .tx-item {
+            background: #161b22;
+            border-left: 3px solid #3fb950;
+            padding: 9px 11px;
+            margin-bottom: 8px;
+            border-radius: 6px;
+        }
+        .tx-hash { color: #58a6ff; font-size: 11px; }
+        .tx-hash a { color: #58a6ff; text-decoration: none; }
+        .tx-hash a:hover { text-decoration: underline; }
+        .tx-meta { color: #e6edf3; margin-top: 3px; }
+        .tx-ipfs { color: #8b949e; font-size: 10px; margin-top: 2px; }
+    </style>
+</head>
+<body>
+
+<!-- MODAL LOGOWANIA I REJESTRACJI UŻYTKOWNIKA -->
+<div class="auth-overlay" id="auth-modal">
+    <div class="auth-card">
+        <div class="brand-logo-wrap">
+            <!-- Wektorowe logo AR Navi Web3 -->
+            <svg style="width:52px; height:52px;" viewBox="0 0 64 64">
+                <defs>
+                    <linearGradient id="logoGrad1" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" stop-color="#00e5ff"/>
+                        <stop offset="100%" stop-color="#8957e5"/>
+                    </linearGradient>
+                </defs>
+                <rect x="2" y="2" width="60" height="60" rx="16" fill="#0d1117" stroke="#30363d" stroke-width="2"/>
+                <path d="M32 11 L49 21 V43 L32 53 L15 43 V21 Z" fill="none" stroke="url(#logoGrad1)" stroke-width="3"/>
+                <polygon points="32,19 41,42 32,36 23,42" fill="#00e5ff"/>
+            </svg>
+        </div>
+        <div class="auth-title">AR Navi Web3 — Konto</div>
+        <div class="auth-sub">System nawigacji AR & DePIN (v7.1 Final)</div>
+
+        <div class="auth-tabs">
+            <button class="auth-tab active" id="tab-login" onclick="switchAuthTab('login')">Logowanie</button>
+            <button class="auth-tab" id="tab-reg" onclick="switchAuthTab('register')">Rejestracja</button>
+        </div>
+
+        <input type="text" class="auth-input" id="auth-username" placeholder="Login / Nazwa studenta (np. edekos)" />
+        <input type="password" class="auth-input" id="auth-pass" placeholder="Hasło" />
+        <input type="text" class="auth-input" id="auth-wallet" style="display:none;" placeholder="Opcjonalnie: Twój adres portfela 0x..." />
+
+        <div class="auth-hint" id="auth-hint">
+            Każdy użytkownik posiada własny profil z zapisem postępu tras oraz synchronizacją salda tokenów IMT z sieci Ethereum Sepolia.
+        </div>
+
+        <button id="auth-submit-btn" onclick="handleAuth()">Zaloguj się do systemu</button>
+    </div>
+</div>
+
+<!-- LEWY PANEL: Aplikacja mobilna AR (Wersja Finałowa v7.1) -->
+<div class="phone">
+    <div class="notch"></div>
+    <div>
+        <div class="header">
+            <div class="user-pill">
+                <svg style="width:20px; height:20px;" viewBox="0 0 64 64">
+                    <path d="M32 8 L52 20 V44 L32 56 L12 44 V20 Z" fill="none" stroke="#00e5ff" stroke-width="4"/>
+                    <polygon points="32,18 42,43 32,37 22,43" fill="#8957e5"/>
+                </svg>
+                <span><b id="active-user-name">Gość</b></span>
+                <button class="logout-btn" onclick="logoutUser()">Wyloguj</button>
+            </div>
+            <span class="badge" id="balance">0 IMT</span>
+        </div>
+        <select id="dest-select" onchange="changeDestination()">
+            <option value="204">Cel: Dziekanat Wydziału (Pokój 204)</option>
+            <option value="101">Cel: Aula Główna im. Kopernika (Sala 101)</option>
+            <option value="305">Cel: Laboratorium VR/AR & IoT (Pokój 305)</option>
+            <option value="210">Cel: Biblioteka i Czytelnia (Pokój 210)</option>
+        </select>
+    </div>
+
+    <div class="camera-view">
+        <video id="webcam" autoplay playsinline muted></video>
+        <div class="ar-grid"></div>
+
+        <div class="ar-hud-top">
+            <span id="cam-badge">VPS: Tryb symulacji</span>
+            <span id="compass-badge">Kompas: 0°</span>
+            <span>Węzły 3D: <b id="points">1,420</b></span>
+        </div>
+
+        <div class="arrow-box">
+            <div class="arrow" id="ar-arrow">⬆</div>
+            <div class="instruction" id="ar-text">Prosto korytarzem 15m, potem w lewo</div>
+            <div class="distance-tag" id="dist-tag">Pozostało: 18 m</div>
+        </div>
+
+        <div class="progress-container">
+            <div class="progress-label">
+                <span>Skanowanie chmury punktów (VPS SLAM)</span>
+                <span id="scan-pct">25%</span>
+            </div>
+            <div class="progress-bar-bg">
+                <div class="progress-bar-fill" id="scan-fill"></div>
+            </div>
+        </div>
+
+        <!-- Rozbudowana mapa 2D piętra uczelni ze stożkiem widzenia użytkownika -->
+        <div class="minimap">
+            <div class="minimap-title">
+                <span>Plan II Piętra (Budynek A)</span>
+                <span>IPFS / VPS Map</span>
+            </div>
+            <svg viewBox="0 0 300 90">
+                <defs>
+                    <linearGradient id="fov-grad" x1="0%" y1="50%" x2="100%" y2="50%">
+                        <stop offset="0%" stop-color="#3fb950" stop-opacity="0.55" />
+                        <stop offset="100%" stop-color="#00e5ff" stop-opacity="0.0" />
+                    </linearGradient>
+                </defs>
+
+                <!-- Pomieszczenia -->
+                <rect x="45" y="4" width="52" height="24" fill="#1c2128" stroke="#30363d" rx="3"/>
+                <text x="53" y="18" fill="#8b949e" font-size="7">Pokój 204</text>
+
+                <rect x="155" y="4" width="65" height="24" fill="#1c2128" stroke="#30363d" rx="3"/>
+                <text x="167" y="18" fill="#8b949e" font-size="7">Pokój 210</text>
+
+                <rect x="45" y="62" width="52" height="24" fill="#1c2128" stroke="#30363d" rx="3"/>
+                <text x="53" y="76" fill="#8b949e" font-size="7">Pokój 305</text>
+
+                <rect x="235" y="25" width="55" height="40" fill="#1c2128" stroke="#30363d" rx="3"/>
+                <text x="245" y="47" fill="#8b949e" font-size="7">Sala 101</text>
+
+                <rect x="6" y="32" width="28" height="26" fill="#21262d" stroke="#58a6ff" stroke-width="0.8" rx="3"/>
+                <text x="9" y="47" fill="#58a6ff" font-size="6.5">WEJŚCIE</text>
+
+                <!-- Korytarz -->
+                <rect x="34" y="36" width="201" height="18" fill="#21262d" rx="2"/>
+                <rect x="65" y="28" width="14" height="34" fill="#21262d"/>
+                <rect x="180" y="28" width="14" height="10" fill="#21262d"/>
+
+                <!-- Ścieżka nawigacji -->
+                <polyline id="route-path" points="28,45 72,45 72,26" stroke="#00e5ff" stroke-width="2.5" fill="none" stroke-dasharray="3"/>
+
+                <!-- Grupa pozycji użytkownika + stożek widzenia (FOV) obracający się z kompasem -->
+                <g id="user-marker" transform="translate(28, 45) rotate(0)">
+                    <polygon points="0,0 24,-10 24,10" fill="url(#fov-grad)" />
+                    <circle cx="0" cy="0" r="4.5" fill="#3fb950" stroke="#0d1117" stroke-width="1"/>
+                </g>
+
+                <!-- Punkt docelowy -->
+                <circle id="dest-dot" cx="72" cy="26" r="4.5" fill="#f85149"/>
+            </svg>
+        </div>
+    </div>
+
+    <div class="btn-group">
+        <div class="btn-row-4">
+            <button class="btn-secondary" onclick="startCamera()">📷 Kamera</button>
+            <button class="btn-secondary" onclick="enableCompass()">🧭 Kompas</button>
+            <button class="btn-secondary" onclick="simulateStep()">👣 Krok</button>
+            <button class="btn-secondary btn-autopilot" id="auto-btn" onclick="runAutopilot()">▶ Demo</button>
+        </div>
+        <button id="claim-btn" onclick="claimReward()">Zakończ trasę i odbierz tokeny (+10 IMT)</button>
+        <div class="wallet" id="wallet-label">Status: Zalogowano (Synchronizacja Sepolia RPC)</div>
+    </div>
+</div>
+
+<!-- PRAWY PANEL: Monitor sieci DePIN i integracja z Sepolia -->
+<div class="dashboard">
+    <div class="dash-header">
+        <div class="dash-brand">
+            <svg style="width:36px; height:36px; flex-shrink:0;" viewBox="0 0 64 64">
+                <defs>
+                    <linearGradient id="logoGrad2" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" stop-color="#00e5ff"/>
+                        <stop offset="100%" stop-color="#8957e5"/>
+                    </linearGradient>
+                </defs>
+                <rect x="2" y="2" width="60" height="60" rx="14" fill="#0d1117" stroke="#30363d" stroke-width="2"/>
+                <path d="M32 11 L49 21 V43 L32 53 L15 43 V21 Z" fill="none" stroke="url(#logoGrad2)" stroke-width="3.5"/>
+                <polygon points="32,19 41,42 32,36 23,42" fill="#00e5ff"/>
+            </svg>
+            <div>
+                <div class="dash-title">DePIN & Smart Contract Monitor</div>
+                <div class="dash-sub">Kontrakt MapToken.sol w sieci Ethereum Sepolia</div>
+            </div>
+        </div>
+        <span class="network-pill" id="net-status">Sepolia RPC Aktywne</span>
+    </div>
+
+    <div class="contract-box">
+        <div class="stat-label">Adres Smart Kontraktu MapToken (Ethereum Sepolia):</div>
+        <div class="contract-row">
+            <input type="text" id="contract-addr" value="0x17c88e7dfcABEe4d7104b4d9384dCA953C2bFa13" />
+            <button class="btn-connect" onclick="connectWeb3()">Połącz MetaMask</button>
+        </div>
+    </div>
+
+    <div class="stats-grid">
+        <div class="stat-card">
+            <div class="stat-label">Trasy użytkownika</div>
+            <div class="stat-val" id="user-routes-count">0</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-label">Saldo Konta (IMT)</div>
+            <div class="stat-val" id="onchain-bal">0 IMT</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-label">Pula sieci DePIN</div>
+            <div class="stat-val" id="total-paid">130 IMT</div>
+        </div>
+    </div>
+
+    <div class="log-box" id="tx-log">
+        <div class="log-header">
+            <span>Transakcje kontraktu (MapToken.sol)</span>
+            <a href="https://sepolia.etherscan.io/address/0x17c88e7dfcABEe4d7104b4d9384dCA953C2bFa13" target="_blank" style="color:#58a6ff; text-decoration:none;">Etherscan ↗</a>
         </div>
         <div class="tx-item">
             <div class="tx-hash"><a href="https://sepolia.etherscan.io/tx/0xc9a15c09" target="_blank">Tx: 0xc9a15c09...6c4de1 ↗</a> | Blok: #12154606 ✓</div>
