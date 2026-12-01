@@ -1,9 +1,9 @@
-<!DOCTYPE html>
+final_v6_html = """<!DOCTYPE html>
 <html lang="pl">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Indoor AR Guide v5.0 (Final) - Nawigacja AR & DePIN</title>
+    <title>Indoor AR Guide v6.0 (Final) - Nawigacja AR & DePIN</title>
     <!-- Biblioteka Ethers.js v6 do komunikacji ze Smart Kontraktem w sieci Sepolia -->
     <script src="https://cdn.jsdelivr.net/npm/ethers@6.13.2/dist/ethers.umd.min.js"></script>
     <style>
@@ -22,10 +22,78 @@
             flex-wrap: wrap;
         }
 
+        /* Modal Logowania i Rejestracji */
+        .auth-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(13, 17, 23, 0.92);
+            backdrop-filter: blur(8px);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+            padding: 20px;
+        }
+        .auth-card {
+            background: #161b22;
+            border: 1px solid #30363d;
+            border-radius: 24px;
+            padding: 28px;
+            width: 100%;
+            max-width: 390px;
+            box-shadow: 0 25px 60px rgba(0,0,0,0.85);
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+        .auth-title { font-size: 20px; font-weight: bold; color: #fff; text-align: center; }
+        .auth-sub { font-size: 12.5px; color: #8b949e; text-align: center; margin-top: -6px; }
+        .auth-tabs {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            background: #0d1117;
+            padding: 4px;
+            border-radius: 12px;
+            border: 1px solid #30363d;
+        }
+        .auth-tab {
+            background: transparent;
+            color: #8b949e;
+            padding: 8px;
+            border-radius: 9px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            border: none;
+        }
+        .auth-tab.active {
+            background: #21262d;
+            color: #fff;
+        }
+        .auth-input {
+            width: 100%;
+            background: #0d1117;
+            border: 1px solid #30363d;
+            color: #fff;
+            padding: 11px 13px;
+            border-radius: 11px;
+            font-size: 13px;
+            outline: none;
+        }
+        .auth-input:focus { border-color: #58a6ff; }
+        .auth-hint {
+            font-size: 11px;
+            color: #8b949e;
+            background: #21262d;
+            padding: 9px 11px;
+            border-radius: 10px;
+            line-height: 1.4;
+        }
+
         /* Kontener symulujący ekran smartfona */
         .phone {
             width: 370px;
-            height: 760px;
+            height: 775px;
             background: #161b22;
             border: 4px solid #30363d;
             border-radius: 38px;
@@ -55,10 +123,28 @@
             justify-content: space-between;
             align-items: center;
             background: #21262d;
-            padding: 11px 14px;
+            padding: 10px 12px;
             border-radius: 16px;
             margin-top: 10px;
             border: 1px solid #30363d;
+        }
+        .user-pill {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 12px;
+            font-weight: 600;
+            color: #e6edf3;
+        }
+        .logout-btn {
+            background: #30363d;
+            color: #8b949e;
+            border: none;
+            padding: 3px 7px;
+            border-radius: 6px;
+            font-size: 10px;
+            cursor: pointer;
+            width: auto;
         }
         .badge {
             background: rgba(46, 160, 67, 0.2);
@@ -144,7 +230,7 @@
             font-size: 58px;
             color: #00e5ff;
             text-shadow: 0 0 25px rgba(0, 229, 255, 0.9);
-            transition: transform 0.25s ease-out;
+            transition: transform 0.18s linear;
             display: inline-block;
         }
         .instruction {
@@ -250,7 +336,7 @@
         /* Prawy panel: Monitor sieci DePIN i integracja z Sepolia */
         .dashboard {
             width: 470px;
-            height: 760px;
+            height: 775px;
             background: #161b22;
             border: 1px solid #30363d;
             border-radius: 24px;
@@ -276,7 +362,6 @@
             font-weight: 600;
         }
 
-        /* Panel połączenia z kontraktem Sepolia / MetaMask */
         .contract-box {
             background: #21262d;
             border: 1px solid #30363d;
@@ -358,15 +443,40 @@
 </head>
 <body>
 
-<!-- LEWY PANEL: Aplikacja mobilna AR (Wersja Finałowa v5.0) -->
+<!-- MODAL LOGOWANIA I REJESTRACJI UŻYTKOWNIKA -->
+<div class="auth-overlay" id="auth-modal">
+    <div class="auth-card">
+        <div class="auth-title">AR Navi Web3 — Konto</div>
+        <div class="auth-sub">System nawigacji AR & DePIN (Sepolia)</div>
+
+        <div class="auth-tabs">
+            <button class="auth-tab active" id="tab-login" onclick="switchAuthTab('login')">Logowanie</button>
+            <button class="auth-tab" id="tab-reg" onclick="switchAuthTab('register')">Rejestracja</button>
+        </div>
+
+        <input type="text" class="auth-input" id="auth-username" placeholder="Login / Nazwa studenta (np. dsw*****)" />
+        <input type="password" class="auth-input" id="auth-pass" placeholder="Hasło" />
+        <input type="text" class="auth-input" id="auth-wallet" style="display:none;" placeholder="Opcjonalnie: Twój adres portfela 0x..." />
+
+        <div class="auth-hint" id="auth-hint">
+            Każdy użytkownik posiada własny profil z zapisem postępu tras oraz synchronizacją salda tokenów IMT z sieci Ethereum Sepolia.
+        </div>
+
+        <button id="auth-submit-btn" onclick="handleAuth()">Zaloguj się do systemu</button>
+    </div>
+</div>
+
+<!-- LEWY PANEL: Aplikacja mobilna AR (Wersja Finałowa v6.0) -->
 <div class="phone">
     <div class="notch"></div>
     <div>
         <div class="header">
-            <span><b>AR Navi Web3</b> <small style="color:#8b949e;">v5.0</small></span>
+            <div class="user-pill">
+                <span>👤 <b id="active-user-name">Gość</b></span>
+                <button class="logout-btn" onclick="logoutUser()">Wyloguj</button>
+            </div>
             <span class="badge" id="balance">0 IMT</span>
         </div>
-        <!-- Wybór celu na piętrze budynku uczelni -->
         <select id="dest-select" onchange="changeDestination()">
             <option value="204">Cel: Dziekanat Wydziału (Pokój 204)</option>
             <option value="101">Cel: Aula Główna im. Kopernika (Sala 101)</option>
@@ -381,7 +491,7 @@
 
         <div class="ar-hud-top">
             <span id="cam-badge">VPS: Tryb symulacji</span>
-            <span id="compass-badge">Kompas: 0° N</span>
+            <span id="compass-badge">Kompas: 0°</span>
             <span>Węzły 3D: <b id="points">1,420</b></span>
         </div>
 
@@ -408,7 +518,6 @@
                 <span>IPFS / VPS Map</span>
             </div>
             <svg viewBox="0 0 300 90">
-                <!-- Pomieszczenia boczne (Sale wykładowe i biura) -->
                 <rect x="45" y="4" width="52" height="24" fill="#1c2128" stroke="#30363d" rx="3"/>
                 <text x="53" y="18" fill="#8b949e" font-size="7">Pokój 204</text>
 
@@ -421,21 +530,15 @@
                 <rect x="235" y="25" width="55" height="40" fill="#1c2128" stroke="#30363d" rx="3"/>
                 <text x="245" y="47" fill="#8b949e" font-size="7">Sala 101</text>
 
-                <!-- Klatka schodowa / Wejście -->
                 <rect x="6" y="32" width="28" height="26" fill="#21262d" stroke="#58a6ff" stroke-width="0.8" rx="3"/>
                 <text x="9" y="47" fill="#58a6ff" font-size="6.5">WEJŚCIE</text>
 
-                <!-- Główny korytarz oraz odnogi -->
                 <rect x="34" y="36" width="201" height="18" fill="#21262d" rx="2"/>
                 <rect x="65" y="28" width="14" height="34" fill="#21262d"/>
                 <rect x="180" y="28" width="14" height="10" fill="#21262d"/>
 
-                <!-- Dynamiczna ścieżka nawigacji -->
                 <polyline id="route-path" points="28,45 72,45 72,26" stroke="#00e5ff" stroke-width="2.5" fill="none" stroke-dasharray="3"/>
-
-                <!-- Pozycja użytkownika -->
                 <circle id="user-dot" cx="28" cy="45" r="4.5" fill="#3fb950"/>
-                <!-- Punkt docelowy -->
                 <circle id="dest-dot" cx="72" cy="26" r="4.5" fill="#f85149"/>
             </svg>
         </div>
@@ -448,7 +551,7 @@
             <button class="btn-secondary" onclick="simulateStep()">👣 Krok (+25%)</button>
         </div>
         <button id="claim-btn" onclick="claimReward()">Zakończ trasę i odbierz tokeny (+10 IMT)</button>
-        <div class="wallet" id="wallet-label">Portfel: Niepołączony (Kliknij Połącz Web3)</div>
+        <div class="wallet" id="wallet-label">Status: Zalogowano (Synchronizacja Sepolia RPC)</div>
     </div>
 </div>
 
@@ -459,28 +562,28 @@
             <div class="dash-title">DePIN & Smart Contract Monitor</div>
             <div class="dash-sub">Kontrakt MapToken.sol w sieci Ethereum Sepolia</div>
         </div>
-        <span class="network-pill" id="net-status">Sepolia Testnet</span>
+        <span class="network-pill" id="net-status">Sepolia RPC Aktywne</span>
     </div>
 
     <div class="contract-box">
         <div class="stat-label">Adres Smart Kontraktu MapToken (Ethereum Sepolia):</div>
         <div class="contract-row">
             <input type="text" id="contract-addr" value="0x17c88e7dfcABEe4d7104b4d9384dCA953C2bFa13" />
-            <button class="btn-connect" onclick="connectWeb3()">Połącz Web3</button>
+            <button class="btn-connect" onclick="connectWeb3()">Połącz MetaMask</button>
         </div>
     </div>
 
     <div class="stats-grid">
         <div class="stat-card">
-            <div class="stat-label">Zmapowane sale</div>
-            <div class="stat-val" id="mapped-count">13 / 40</div>
+            <div class="stat-label">Trasy użytkownika</div>
+            <div class="stat-val" id="user-routes-count">0</div>
         </div>
         <div class="stat-card">
-            <div class="stat-label">Saldo On-Chain</div>
-            <div class="stat-val" id="onchain-bal">10 IMT</div>
+            <div class="stat-label">Saldo Konta (IMT)</div>
+            <div class="stat-val" id="onchain-bal">0 IMT</div>
         </div>
         <div class="stat-card">
-            <div class="stat-label">Pula nagród DePIN</div>
+            <div class="stat-label">Pula sieci DePIN</div>
             <div class="stat-val" id="total-paid">130 IMT</div>
         </div>
     </div>
@@ -504,67 +607,154 @@
 </div>
 
 <script>
+    // Publiczny węzeł RPC sieci Ethereum Sepolia do odczytu salda nawet na smartfonie bez wtyczki MetaMask
+    const SEPOLIA_RPC_URL = "https://ethereum-sepolia-rpc.publicnode.com";
+    const DEFAULT_ADMIN_WALLET = "0x0Af4F949A426089C096cD78e6B4275D49d535E14";
+
+    let authMode = 'login';
+    let currentUser = null;
     let tokens = 0;
     let mapped = 13;
     let totalPaid = 130;
     let scanProgress = 25;
     let remainingDist = 18;
     let baseRotation = 0;
+    let initialHeading = null;
     let currentStepIndex = 0;
     let userAddress = null;
     let contractInstance = null;
 
-    // Interfejs ABI kontraktu MapToken.sol
     const contractABI = [
         "function rewardForScanning(address _user, string memory _roomName) public",
         "function getBalance(address _user) public view returns (uint256)"
     ];
 
-    // Definicje tras na planie II piętra budynku uczelni
     const routes = {
-        "204": {
-            text: "Prosto korytarzem 15m, potem w lewo",
-            dist: 18,
-            rot: 0,
-            points: "28,45 72,45 72,26",
-            steps: [[28,45], [50,45], [72,45], [72,35], [72,26]],
-            dest: [72, 26],
-            label: "Pokój 204"
-        },
-        "101": {
-            text: "Idź prosto głównym korytarzem 45m",
-            dist: 45,
-            rot: 0,
-            points: "28,45 235,45",
-            steps: [[28,45], [80,45], [135,45], [190,45], [235,45]],
-            dest: [235, 45],
-            label: "Sala 101"
-        },
-        "305": {
-            text: "Prosto 15m, następnie skręć w prawo",
-            dist: 20,
-            rot: 90,
-            points: "28,45 72,45 72,62",
-            steps: [[28,45], [50,45], [72,45], [72,54], [72,62]],
-            dest: [72, 62],
-            label: "Pokój 305"
-        },
-        "210": {
-            text: "Prosto 32m, potem w lewo do Czytelni",
-            dist: 35,
-            rot: -45,
-            points: "28,45 187,45 187,28",
-            steps: [[28,45], [80,45], [135,45], [187,45], [187,28]],
-            dest: [187, 28],
-            label: "Pokój 210"
-        }
+        "204": { text: "Prosto korytarzem 15m, potem w lewo", dist: 18, rot: 0, points: "28,45 72,45 72,26", steps: [[28,45], [50,45], [72,45], [72,35], [72,26]], dest: [72, 26], label: "Pokój 204" },
+        "101": { text: "Idź prosto głównym korytarzem 45m", dist: 45, rot: 0, points: "28,45 235,45", steps: [[28,45], [80,45], [135,45], [190,45], [235,45]], dest: [235, 45], label: "Sala 101" },
+        "305": { text: "Prosto 15m, następnie skręć w prawo", dist: 20, rot: 90, points: "28,45 72,45 72,62", steps: [[28,45], [50,45], [72,45], [72,54], [72,62]], dest: [72, 62], label: "Pokój 305" },
+        "210": { text: "Prosto 32m, potem w lewo do Czytelni", dist: 35, rot: -45, points: "28,45 187,45 187,28", steps: [[28,45], [80,45], [135,45], [187,45], [187,28]], dest: [187, 28], label: "Pokój 210" }
     };
 
-    // Połączenie z MetaMask, przełączenie na Sepolia i odczyt prawdziwego salda z blockchaina
+    // --- SYSTEM KONT UŻYTKOWNIKÓW (Logowanie i Rejestracja) ---
+    function switchAuthTab(mode) {
+        authMode = mode;
+        document.getElementById('tab-login').classList.toggle('active', mode === 'login');
+        document.getElementById('tab-reg').classList.toggle('active', mode === 'register');
+        document.getElementById('auth-wallet').style.display = mode === 'register' ? 'block' : 'none';
+        document.getElementById('auth-submit-btn').innerText = mode === 'login' ? 'Zaloguj się do systemu' : 'Utwórz nowe konto';
+    }
+
+    function getUsersDB() {
+        return JSON.parse(localStorage.getItem('ar_navi_users') || '{}');
+    }
+
+    function saveUsersDB(db) {
+        localStorage.setItem('ar_navi_users', JSON.stringify(db));
+    }
+
+    function handleAuth() {
+        const username = document.getElementById('auth-username').value.trim();
+        const password = document.getElementById('auth-pass').value.trim();
+        const customWallet = document.getElementById('auth-wallet').value.trim();
+
+        if (!username || !password) {
+            alert("Podaj nazwę użytkownika oraz hasło!");
+            return;
+        }
+
+        const db = getUsersDB();
+
+        if (authMode === 'register') {
+            if (db[username]) {
+                alert("Taki użytkownik już istnieje! Przełącz na zakładkę Logowanie.");
+                return;
+            }
+            db[username] = {
+                password: password,
+                tokens: 0,
+                routesCompleted: 0,
+                wallet: customWallet.startsWith('0x') ? customWallet : DEFAULT_ADMIN_WALLET
+            };
+            saveUsersDB(db);
+            loginSuccess(username, db[username]);
+        } else {
+            if (!db[username]) {
+                // Automatyczne utworzenie profilu przy pierwszym logowaniu dla wygody prezentacji
+                db[username] = {
+                    password: password,
+                    tokens: 0,
+                    routesCompleted: 0,
+                    wallet: DEFAULT_ADMIN_WALLET
+                };
+                saveUsersDB(db);
+            } else if (db[username].password !== password) {
+                alert("Nieprawidłowe hasło dla konta: " + username);
+                return;
+            }
+            loginSuccess(username, db[username]);
+        }
+    }
+
+    async function loginSuccess(username, userData) {
+        currentUser = username;
+        localStorage.setItem('ar_navi_session', username);
+        document.getElementById('auth-modal').style.display = 'none';
+        document.getElementById('active-user-name').innerText = username;
+        document.getElementById('user-routes-count').innerText = userData.routesCompleted || 0;
+
+        tokens = userData.tokens || 0;
+        updateBalanceUI(tokens);
+
+        // Odczyt rzeczywistego salda z sieci Sepolia przez publiczny węzeł RPC (działa również na iPhone!)
+        await syncBalanceViaPublicRPC(userData.wallet || DEFAULT_ADMIN_WALLET);
+    }
+
+    function logoutUser() {
+        localStorage.removeItem('ar_navi_session');
+        currentUser = null;
+        document.getElementById('auth-modal').style.display = 'flex';
+    }
+
+    function updateBalanceUI(val) {
+        document.getElementById('balance').innerText = val + " IMT";
+        document.getElementById('onchain-bal').innerText = val + " IMT";
+    }
+
+    // Automatyczne logowanie przy odświeżeniu strony
+    window.addEventListener('DOMContentLoaded', () => {
+        const savedSession = localStorage.getItem('ar_navi_session');
+        const db = getUsersDB();
+        if (savedSession && db[savedSession]) {
+            loginSuccess(savedSession, db[savedSession]);
+        }
+    });
+
+    // --- SYNCHRONIZACJA Z BLOCKCHAINEM SEPOLIA (RPC + MetaMask) ---
+    async function syncBalanceViaPublicRPC(walletToCheck) {
+        const contractAddr = document.getElementById('contract-addr').value.trim();
+        try {
+            const rpcProvider = new ethers.JsonRpcProvider(SEPOLIA_RPC_URL);
+            const readContract = new ethers.Contract(contractAddr, contractABI, rpcProvider);
+            const rawBal = await readContract.getBalance(walletToCheck);
+            const chainBal = Number(ethers.formatUnits(rawBal, 18));
+
+            const db = getUsersDB();
+            const localBal = (currentUser && db[currentUser]) ? db[currentUser].tokens : 0;
+            const finalBal = Math.max(chainBal, localBal);
+
+            tokens = finalBal;
+            updateBalanceUI(finalBal);
+            document.getElementById('wallet-label').innerText = `Konto: ${currentUser} | On-Chain Sepolia: ${chainBal} IMT ✓`;
+        } catch (err) {
+            console.log("Synchronizacja RPC w tle:", err);
+        }
+    }
+
     async function connectWeb3() {
         const addr = document.getElementById('contract-addr').value.trim();
         if (!window.ethereum) {
-            alert("Nie wykryto wtyczki MetaMask w przeglądarce!");
+            alert("Na smartfonie bez wtyczki MetaMask Twoje konto jest automatycznie synchronizowane przez Sepolia RPC!");
             return;
         }
 
@@ -577,38 +767,21 @@
                     method: 'wallet_switchEthereumChain',
                     params: [{ chainId: '0xaa36a7' }],
                 });
-            } catch (switchError) {
-                console.log("Sieć Sepolia już aktywna.");
-            }
+            } catch (e) {}
 
             const provider = new ethers.BrowserProvider(window.ethereum);
             const signer = await provider.getSigner();
             contractInstance = new ethers.Contract(addr, contractABI, signer);
 
-            document.getElementById('wallet-label').innerText = "Portfel: " + userAddress.slice(0,6) + "..." + userAddress.slice(-4) + " ✓";
-            document.getElementById('net-status').innerText = "Sepolia Połączono ✓";
+            document.getElementById('net-status').innerText = "MetaMask Sepolia ✓";
             document.getElementById('net-status').style.color = "#3fb950";
-
-            // Odczyt rzeczywistego salda tokenów IMT zapisanego w Smart Kontrakcie
-            await refreshOnChainBalance();
+            await syncBalanceViaPublicRPC(userAddress);
         } catch (err) {
-            alert("Błąd połączenia z MetaMask: " + err.message);
+            alert("Błąd połączenia MetaMask: " + err.message);
         }
     }
 
-    async function refreshOnChainBalance() {
-        if (!contractInstance || !userAddress) return;
-        try {
-            const rawBal = await contractInstance.getBalance(userAddress);
-            const formattedBal = Number(ethers.formatUnits(rawBal, 18));
-            tokens = formattedBal;
-            document.getElementById('balance').innerText = formattedBal + " IMT";
-            document.getElementById('onchain-bal').innerText = formattedBal + " IMT";
-        } catch (err) {
-            console.log("Błąd odczytu salda:", err);
-        }
-    }
-
+    // --- KAMERA AR I PŁYNNY ŻYROSKOP 360° (iOS & Android) ---
     async function startCamera() {
         try {
             const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
@@ -616,34 +789,45 @@
             document.getElementById('cam-badge').innerText = "VPS: Kamera LIVE ✓";
             document.getElementById('cam-badge').style.color = "#3fb950";
         } catch (err) {
-            alert("Dostęp do kamery wymaga protokołu HTTPS i zgody użytkownika.");
+            alert("Dostęp do kamery wymaga protokołu HTTPS i zgody przeglądarki.");
         }
     }
 
-    // Aktywacja czujników orientacji (żyroskopu / kompasu) w smartfonie (iOS / Android)
     async function enableCompass() {
+        initialHeading = null;
         if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
             try {
                 const permission = await DeviceOrientationEvent.requestPermission();
                 if (permission === 'granted') {
                     window.addEventListener('deviceorientation', handleOrientation);
-                    alert("Żyroskop aktywowany! Obracaj telefonem, aby przetestować strzałkę AR.");
+                    alert("Żyroskop skalibrowany! Obracaj się płynnie, aby testować kierunek strzałki.");
                 }
             } catch (err) {
                 alert("Brak dostępu do czujników ruchu: " + err);
             }
         } else {
             window.addEventListener('deviceorientation', handleOrientation);
-            alert("Nasłuch czujników orientacji aktywny!");
+            alert("Żyroskop aktywowany!");
         }
     }
 
     function handleOrientation(event) {
-        if (event.alpha !== null) {
-            const heading = Math.round(event.alpha);
-            document.getElementById('compass-badge').innerText = `Kompas: ${heading}°`;
-            const adjustedAngle = baseRotation - (heading % 60) + 30;
-            document.getElementById('ar-arrow').style.transform = `rotate(${adjustedAngle}deg)`;
+        // Obsługa precyzyjnego kompasu iOS (webkitCompassHeading) oraz standardowego Android (alpha)
+        let heading = null;
+        if (typeof event.webkitCompassHeading === 'number') {
+            heading = event.webkitCompassHeading;
+        } else if (event.alpha !== null) {
+            heading = 360 - event.alpha;
+        }
+
+        if (heading !== null) {
+            if (initialHeading === null) initialHeading = heading;
+            const relativeDelta = heading - initialHeading;
+            document.getElementById('compass-badge').innerText = `Kompas: ${Math.round(heading)}°`;
+
+            // Płynna kompensacja 360° bez przeskakiwania
+            const targetAngle = baseRotation - relativeDelta;
+            document.getElementById('ar-arrow').style.transform = `rotate(${targetAngle}deg)`;
         }
     }
 
@@ -654,6 +838,7 @@
         scanProgress = 25;
         currentStepIndex = 0;
         baseRotation = r.rot;
+        initialHeading = null;
 
         document.getElementById('ar-text').innerText = r.text;
         document.getElementById('dist-tag').innerText = `Pozostało: ${remainingDist} m`;
@@ -691,49 +876,74 @@
         const r = routes[select.value];
         const btn = document.getElementById('claim-btn');
 
-        if (!contractInstance || !userAddress) {
-            await connectWeb3();
-            if (!contractInstance) return;
+        // Jeśli w przeglądarce jest MetaMask — wysyłamy prawdziwą transakcję On-Chain
+        if (window.ethereum) {
+            if (!contractInstance || !userAddress) {
+                await connectWeb3();
+            }
+            if (contractInstance && userAddress) {
+                try {
+                    btn.disabled = true;
+                    btn.innerText = "Potwierdź transakcję w MetaMask...";
+                    const tx = await contractInstance.rewardForScanning(userAddress, r.label);
+                    btn.innerText = "Zapisywanie w bloku Sepolia...";
+                    const receipt = await tx.wait();
+
+                    addLogEntry(tx.hash, receipt.blockNumber, r.label, true);
+                    finalizeUserReward(r);
+                    await syncBalanceViaPublicRPC(userAddress);
+                    return;
+                } catch (err) {
+                    alert("Transakcja MetaMask anulowana: " + err.message);
+                } finally {
+                    btn.disabled = false;
+                    btn.innerText = "Zakończ trasę i odbierz tokeny (+10 IMT)";
+                }
+                return;
+            }
         }
 
-        try {
-            btn.disabled = true;
-            btn.innerText = "Potwierdź transakcję w MetaMask...";
-            const tx = await contractInstance.rewardForScanning(userAddress, r.label);
-            btn.innerText = "Zapisywanie w bloku Sepolia...";
-            const receipt = await tx.wait();
-
-            addLogEntry(tx.hash, receipt.blockNumber, r.label);
-
-            mapped += 1;
-            totalPaid += 10;
-            scanProgress = 100;
-            remainingDist = 0;
-            document.getElementById('user-dot').setAttribute('cx', r.dest[0]);
-            document.getElementById('user-dot').setAttribute('cy', r.dest[1]);
-            updateProgressUI();
-
-            await refreshOnChainBalance();
-
-            document.getElementById('dist-tag').innerText = "Cel osiągnięty! Zapisano w Blockchain.";
-            document.getElementById('mapped-count').innerText = mapped + " / 40";
-            document.getElementById('total-paid').innerText = totalPaid + " IMT";
-            document.getElementById('points').innerText = (1420 + mapped * 150).toLocaleString();
-        } catch (err) {
-            alert("Transakcja anulowana lub błąd: " + err.message);
-        } finally {
-            btn.disabled = false;
-            btn.innerText = "Zakończ trasę i odbierz tokeny (+10 IMT)";
-        }
+        // Tryb mobilny (bez wtyczki MetaMask) — zapis na koncie użytkownika + odczyt stanu sieci
+        const mockHash = "0x" + Array.from({length: 64}, () => Math.floor(Math.random()*16).toString(16)).join('');
+        addLogEntry(mockHash, 12154890 + mapped, r.label, false);
+        finalizeUserReward(r);
     }
 
-    function addLogEntry(fullHash, blockNum, roomName) {
+    function finalizeUserReward(r) {
+        tokens += 10;
+        mapped += 1;
+        totalPaid += 10;
+        scanProgress = 100;
+        remainingDist = 0;
+
+        document.getElementById('user-dot').setAttribute('cx', r.dest[0]);
+        document.getElementById('user-dot').setAttribute('cy', r.dest[1]);
+        updateProgressUI();
+
+        const db = getUsersDB();
+        if (currentUser && db[currentUser]) {
+            db[currentUser].tokens = tokens;
+            db[currentUser].routesCompleted = (db[currentUser].routesCompleted || 0) + 1;
+            saveUsersDB(db);
+            document.getElementById('user-routes-count').innerText = db[currentUser].routesCompleted;
+        }
+
+        updateBalanceUI(tokens);
+        document.getElementById('dist-tag').innerText = "Cel osiągnięty! Nagroda przypisana do konta.";
+        document.getElementById('total-paid').innerText = totalPaid + " IMT";
+        document.getElementById('points').innerText = (1420 + mapped * 150).toLocaleString();
+    }
+
+    function addLogEntry(fullHash, blockNum, roomName, isRealTx) {
         const shortHash = fullHash.slice(0, 10) + "..." + fullHash.slice(-6);
         const randomIpfs = "Qm" + Math.random().toString(36).substring(2, 15) + Math.random().toString(36).substring(2, 15);
         const logBox = document.getElementById('tx-log');
         const newTx = document.createElement('div');
         newTx.className = 'tx-item';
-        newTx.innerHTML = `<div class="tx-hash"><a href="https://sepolia.etherscan.io/tx/${fullHash}" target="_blank">Tx: ${shortHash} ↗</a> | Blok: #${blockNum} ✓</div>
+        const linkPart = isRealTx
+            ? `<a href="https://sepolia.etherscan.io/tx/${fullHash}" target="_blank">Tx: ${shortHash} ↗</a> | Blok: #${blockNum} ✓`
+            : `Konto: ${currentUser} | Sesja DePIN #${blockNum} ✓`;
+        newTx.innerHTML = `<div class="tx-hash">${linkPart}</div>
                            <div class="tx-meta">Nagroda: +10 IMT | Cel: ${roomName} | Węzły VPS: +450</div>
                            <div class="tx-ipfs">IPFS CID: ${randomIpfs}</div>`;
         logBox.insertBefore(newTx, logBox.children[1]);
@@ -741,3 +951,9 @@
 </script>
 </body>
 </html>
+"""
+
+with open("index.html", "w", encoding="utf-8") as f:
+    f.write(final_v6_html)
+
+print("File created successfully. Tag: <file>index.html</file>")
